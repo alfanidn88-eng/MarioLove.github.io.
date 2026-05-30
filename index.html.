@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Super Love Bros - For Gwen</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: monospace; overflow: hidden; background: #000; touch-action: none; }
+    .pixel-font { font-family: 'Press Start 2P', monospace; }
+    .screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: none; }
+    .screen.active { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+    #title-screen { background: linear-gradient(180deg, #5c94fc 0%, #5c94fc 60%, #c84c0c 60%, #c84c0c 100%); }
+    .title-main { text-align: center; margin-bottom: 20px; }
+    .title-main h1 { font-size: clamp(18px, 4vw, 32px); color: #ffd700; text-shadow: 4px 4px 0 #000, -2px -2px 0 #8b0000; animation: titlePulse 1s infinite; }
+    .title-main h2 { font-size: clamp(10px, 2vw, 16px); color: #fff; text-shadow: 2px 2px 0 #000; margin-top: 10px; }
+    .title-main p { font-size: clamp(8px, 1.5vw, 12px); color: #ffb6c1; text-shadow: 1px 1px 0 #000; margin-top: 15px; }
+    @keyframes titlePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+
+    .castle-preview { position: relative; width: 120px; height: 100px; margin: 20px 0; }
+    .castle-tower { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 40px; height: 50px; background: #d4a574; border: 4px solid #8b6914; }
+    .castle-flag { position: absolute; top: -15px; left: 50%; transform: translateX(-50%); width: 20px; height: 15px; background: #ff69b4; animation: flagWave 0.5s infinite; }
+    @keyframes flagWave { 0%, 100% { transform: translateX(-50%) skewX(0deg); } 50% { transform: translateX(-50%) skewX(5deg); } }
+    .castle-body { position: absolute; bottom: 0; width: 100%; height: 70px; background: #d4a574; border: 4px solid #8b6914; }
+    .castle-door { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 30px; height: 40px; background: #000; border-radius: 15px 15px 0 0; }
+
+    .play-btn { font-family: 'Press Start 2P', monospace; padding: 20px 50px; font-size: 16px; color: #fff; background: linear-gradient(180deg, #ff69b4 0%, #ff1493 100%); border: 4px solid #fff; border-radius: 10px; cursor: pointer; text-shadow: 2px 2px 0 #000; margin-top: 30px; animation: btnGlow 1.5s infinite; }
+    @keyframes btnGlow { 0%, 100% { box-shadow: 0 6px 0 #8b0050, 0 8px 10px rgba(0,0,0,0.5), 0 0 20px #ff69b4; } 50% { box-shadow: 0 6px 0 #8b0050, 0 8px 10px rgba(0,0,0,0.5), 0 0 40px #ff69b4; } }
+    .play-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #8b0050; }
+    .footer-text { position: absolute; bottom: 20px; font-size: 8px; color: #fff; text-shadow: 1px 1px 0 #000; }
+    .tap-hint { font-size: 10px; color: #ffb6c1; margin-top: 15px; animation: blinkHint 1s infinite; }
+    @keyframes blinkHint { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+    #game-screen { display: none; cursor: pointer; }
+    #game-screen.active { display: block; }
+    #game-canvas { width: 100%; height: 100%; }
+    .game-hud { position: absolute; top: 10px; left: 0; width: 100%; padding: 0 20px; display: flex; justify-content: space-between; color: #fff; font-size: 10px; text-shadow: 2px 2px 0 #000; pointer-events: none; }
+    .progress-bar { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); width: 80%; height: 10px; background: rgba(0,0,0,0.5); border-radius: 5px; overflow: hidden; pointer-events: none; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #ff69b4, #ff1493); transition: width 0.1s; }
+    .tap-indicator { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 10px; text-shadow: 2px 2px 0 #000; animation: blinkHint 1s infinite; pointer-events: none; }
+
+    #gameover-screen { background: rgba(0, 0, 0, 0.9); }
+    .gameover-box { background: linear-gradient(180deg, #ffb6c1 0%, #ff69b4 100%); padding: 30px 40px; border-radius: 20px; text-align: center; max-width: 90%; border: 4px solid #fff; box-shadow: 0 0 30px #ff69b4; }
+    .gameover-box h2 { font-size: clamp(16px, 4vw, 24px); color: #fff; text-shadow: 3px 3px 0 #c71585; margin-bottom: 20px; }
+    .gameover-box p { font-size: clamp(10px, 2.5vw, 14px); color: #fff; text-shadow: 2px 2px 0 #c71585; line-height: 1.8; margin-bottom: 25px; }
+    .continue-btn { font-family: 'Press Start 2P', monospace; padding: 15px 40px; font-size: 14px; color: #ff1493; background: #fff; border: 4px solid #ff1493; border-radius: 10px; cursor: pointer; animation: btnPulse 1s infinite; }
+    @keyframes btnPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+
+    #ending-screen { background: linear-gradient(180deg, #ffb6c1 0%, #ff69b4 50%, #ff1493 100%); }
+    .letter-box { background: rgba(255,255,255,0.95); padding: 30px; border-radius: 20px; max-width: 600px; max-height: 70vh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.3); border: 4px solid #ff69b4; }
+    .letter-box h2 { font-size: 14px; color: #ff1493; margin-bottom: 20px; text-align: center; }
+    .letter-content { font-family: 'Georgia', serif; font-size: 14px; line-height: 2; color: #333; text-align: left; }
+    .letter-line { margin-bottom: 15px; opacity: 0; animation: fadeInText 0.5s forwards; }
+    @keyframes fadeInText { to { opacity: 1; } }
+
+    #final-screen { background: linear-gradient(180deg, #1a0a2e 0%, #2d1b4e 50%, #4a2c7a 100%); transition: background 0.5s; }
+    #final-screen.celebrating { background: linear-gradient(180deg, #ff69b4 0%, #ff1493 50%, #c71585 100%); }
+    .stars-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+    .star { position: absolute; color: #ffd700; animation: twinkle 1s infinite; }
+    @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .final-content { text-align: center; z-index: 10; }
+    .final-content h1 { font-size: clamp(24px, 5vw, 40px); color: #ff69b4; animation: glow 2s infinite; }
+    @keyframes glow { 0%, 100% { text-shadow: 0 0 20px #ff69b4, 0 0 40px #ff69b4; } 50% { text-shadow: 0 0 40px #ff69b4, 0 0 80px #ff69b4, 0 0 120px #ff69b4; } }
+    .final-content h2 { font-size: clamp(32px, 6vw, 50px); color: #ffd700; margin: 20px 0; text-shadow: 0 0 20px #ffd700, 0 0 40px #ffd700; }
+    .final-content p { font-size: 14px; color: #fff; margin-top: 30px; }
+    .yes-btn { font-family: 'Press Start 2P', monospace; padding: 25px 60px; font-size: 18px; color: #fff; background: linear-gradient(180deg, #ff69b4 0%, #ff1493 100%); border: 4px solid #ffd700; border-radius: 50px; cursor: pointer; text-shadow: 2px 2px 0 #000; margin-top: 40px; z-index: 10; animation: btnPulse 1s infinite; }
+
+    .celebration { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+    .falling-heart { position: absolute; font-size: 20px; animation: fall linear forwards; }
+    @keyframes fall { to { transform: translateY(100vh) rotate(360deg); } }
+    .firework { position: absolute; width: 10px; height: 10px; border-radius: 50%; animation: explode 1s forwards; }
+    @keyframes explode { 0% { transform: scale(0); opacity: 1; } 100% { transform: scale(20); opacity: 0; } }
+
+    #letter-screen { background: linear-gradient(180deg, #0a0a0a 0%, #1a0a2e 50%, #2d1b4e 100%); }
+    .floating-hearts { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+    .floating-heart { position: absolute; color: rgba(255, 105, 180, 0.3); animation: floatHeart ease-in-out infinite; }
+    @keyframes floatHeart { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-20px) scale(1.1); } }
+    .game-over-title { font-size: clamp(18px, 4vw, 30px); color: #ff69b4; margin-bottom: 30px; animation: gameOverGlow 2s infinite; }
+    @keyframes gameOverGlow { 0%, 100% { text-shadow: 0 0 10px #ff69b4, 0 0 20px #ff69b4, 0 0 30px #ff69b4; } 50% { text-shadow: 0 0 20px #ff69b4, 0 0 40px #ff69b4, 0 0 60px #ff69b4, 0 0 80px #ff1493; } }
+    .final-letter-box { background: linear-gradient(180deg, #ffe4ec 0%, #fff 100%); padding: 30px 40px; border-radius: 20px; max-width: 700px; margin: 0 15px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); border: 4px solid #ff69b4; position: relative; overflow: hidden; animation: letterDrop 1.5s ease-out forwards; }
+    @keyframes letterDrop { from { transform: translateY(-100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .corner-heart { position: absolute; font-size: 24px; color: #ff69b4; }
+    .corner-heart.top-left { top: 8px; left: 8px; }
+    .corner-heart.top-right { top: 8px; right: 8px; }
+    .corner-heart.bottom-left { bottom: 8px; left: 8px; }
+    .corner-heart.bottom-right { bottom: 8px; right: 8px; }
+    .final-letter-content { font-family: 'Georgia', serif; font-size: clamp(14px, 2vw, 18px); line-height: 1.8; color: #333; white-space: pre-line; text-align: center; transition: transform 0.1s, opacity 0.1s; }
+    .final-signature { text-align: right; margin-top: 30px; font-family: 'Georgia', serif; font-style: italic; color: #ff1493; font-size: 16px; }
+    .bottom-stars { position: absolute; bottom: 15px; display: flex; gap: 8px; }
+    .bottom-star { color: #ffd700; font-size: 20px; animation: twinkle 1s infinite; }
+  </style>
+</head>
+<body>
+  <div id="title-screen" class="screen active">
+    <div class="title-main">
+      <h1 class="pixel-font">SUPER LOVE BROS</h1>
+      <h2 class="pixel-font">THE LOVE LEVELS</h2>
+      <p class="pixel-font">~ Special Edition for Gwen ~</p>
+    </div>
+    <div class="castle-preview">
+      <div class="castle-tower"><div class="castle-flag"></div></div>
+      <div class="castle-body"><div class="castle-door"></div></div>
+    </div>
+    <button class="play-btn pixel-font" onclick="startGame()">PLAY</button>
+    <p class="tap-hint pixel-font">TAP atau KLIK untuk LOMPAT!</p>
+    <p class="footer-text pixel-font">MADE WITH LOVE FOR GWEN</p>
+  </div>
+
+  <div id="game-screen" class="screen">
+    <canvas id="game-canvas"></canvas>
+    <div class="game-hud pixel-font">
+      <div>WORLD 1-LOVE</div>
+      <div id="timer">TIME: 60</div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="tap-indicator pixel-font">TAP untuk LOMPAT!</div>
+  </div>
+
+  <div id="gameover-screen" class="screen">
+    <div class="gameover-box">
+      <h2 class="pixel-font">Yah Kamu Kalah!</h2>
+      <p class="pixel-font">Tapi gapapa karena aku baik, kamu tetap bisa lanjut hahaha</p>
+      <button class="continue-btn pixel-font" onclick="respawnNearFlag()">LANJUT</button>
+    </div>
+  </div>
+
+  <div id="ending-screen" class="screen">
+    <div class="letter-box">
+      <h2 class="pixel-font">Untuk Gwen Tersayang</h2>
+      <div class="letter-content" id="letter-content"></div>
+    </div>
+  </div>
+
+  <div id="final-screen" class="screen">
+    <div class="stars-bg" id="stars-bg"></div>
+    <div class="final-content">
+      <h1 class="pixel-font">I LOVE YOU</h1>
+      <h2 class="pixel-font">GWEN</h2>
+      <p class="pixel-font">Will You Stay In My Story Forever?</p>
+    </div>
+    <button class="yes-btn pixel-font" onclick="celebrate()">YES</button>
+    <div class="celebration" id="celebration"></div>
+  </div>
+
+  <div id="letter-screen" class="screen">
+    <div class="floating-hearts" id="floating-hearts"></div>
+    <div class="game-over-title pixel-font">GAME COMPLETE</div>
+    <div class="final-letter-box">
+      <span class="corner-heart top-left">&#10084;</span>
+      <span class="corner-heart top-right">&#10084;</span>
+      <span class="corner-heart bottom-left">&#10084;</span>
+      <span class="corner-heart bottom-right">&#10084;</span>
+      <div class="final-letter-content" id="final-letter-content"></div>
+      <div class="final-signature" id="final-signature">~ Dari seseorang yang mencintaimu ~</div>
+    </div>
+    <div class="bottom-stars" id="bottom-stars"></div>
+  </div>
+
+  <script>
+    let canvas, ctx, gameRunning = false, gameTime = 60, scrollX = 0, scrollSpeed = 2.5, groundY = 0, progress = 0;
+    const TOTAL_DISTANCE = 7600;
+    const FLAG_X = 7400;
+    const CASTLE_X = 7600;
+    
+    const mario = { 
+      x: 100, 
+      y: 0, 
+      width: 32, 
+      height: 48, 
+      velocityY: 0, 
+      jumping: false, 
+      frameCount: 0, 
+      onFlagpole: false, 
+      flagpoleY: 0, 
+      enteredCastle: false,
+      invincible: false
+    };
+    
+    const flag = { y: 0, targetY: 0 };
+    let clouds = [], pipes = [], blocks = [], monsters = [], projectiles = [];
+    let timerInterval = null;
+    
+    const letterLines = [
+      "Untuk Gwen,", 
+      "", 
+      "Aku ingin mencintaimu dengan sederhana.", 
+      "", 
+      "Seperti kata yang tak sempat diucapkan kayu kepada api yang menjadikannya abu.", 
+      "", 
+      "Aku tidak butuh kalimat-kalimat rumit atau janji yang melangit untuk menjabarkan apa yang kurasa.", 
+      "", 
+      "Cukup dengan caraku mendampingimu, lirih dan tanpa pamrih.", 
+      "", 
+      "Karena bagiku, mencintaimu bukan tentang memiliki.", 
+      "", 
+      "Melainkan tentang selalu memilihmu, setiap hari.", 
+      "", 
+      "Dalam segala keadaan.", 
+      "", 
+      "Hari ini. Besok. Dan selama semesta masih berputar."
+    ];
+    
+    const finalLetterText = `Gwen,
+
+Kamu tahu? Bagiku, mencintaimu itu seperti hujan di bulan Juni. Ia harus tabah menyimpan rintik rindunya secara rahasia, menahan diri agar tidak tumpah terlalu tergesa-gesa kepada pohon berbunga itu.
+
+Di hadapanmu, aku belajar menjadi bijak. Belajar menghapus ragu, membiarkan yang tak sempat tersampaikan diserap oleh akar pohon bunga tersebut. Jika dunia sedang terlalu bising untukmu, pulanglah kepadaku. Biar kuubah sepi kita menjadi sebaris puisi yang paling hangat.
+
+Tetaplah di sini, bersamaku.`;
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function startGame() {
+      showScreen('game-screen');
+      setTimeout(initGame, 100);
+    }
+
+    function initGame() {
+      canvas = document.getElementById('game-canvas');
+      ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      groundY = canvas.height - 80;
+      
+      mario.y = groundY - mario.height;
+      mario.x = 100;
+      mario.onFlagpole = false;
+      mario.enteredCastle = false;
+      mario.jumping = false;
+      mario.velocityY = 0;
+      mario.invincible = false;
+      
+      scrollX = 0;
+      gameTime = 60;
+      flag.y = groundY - 240;
+      flag.targetY = groundY - 50;
+
+      clouds = [];
+      for (let i = 0; i < 20; i++) {
+        clouds.push({ 
+          x: i * 400 + Math.random() * 200, 
+          y: 50 + Math.random() * 100, 
+          width: 80 + Math.random() * 40 
+        });
+      }
+
+      pipes = [
+        { x: 500, y: groundY - 60, width: 50, height: 60 },
+        { x: 1000, y: groundY - 70, width: 50, height: 70 },
+        { x: 1500, y: groundY - 60, width: 50, height: 60 },
+        { x: 2000, y: groundY - 80, width: 50, height: 80 },
+        { x: 2600, y: groundY - 60, width: 50, height: 60 },
+        { x: 3100, y: groundY - 70, width: 50, height: 70 },
+        { x: 3700, y: groundY - 60, width: 50, height: 60 },
+        { x: 4200, y: groundY - 80, width: 50, height: 80 },
+        { x: 4800, y: groundY - 60, width: 50, height: 60 },
+        { x: 5300, y: groundY - 70, width: 50, height: 70 },
+        { x: 5900, y: groundY - 60, width: 50, height: 60 },
+        { x: 6400, y: groundY - 80, width: 50, height: 80 },
+        { x: 7000, y: groundY - 60, width: 50, height: 60 }
+      ];
+
+      blocks = [];
+      [300, 750, 1250, 1750, 2350, 2850, 3400, 3950, 4500, 5050, 5600, 6150, 6700].forEach(pos => {
+        blocks.push({ x: pos, y: groundY - 150, width: 40, height: 40, hit: false });
+      });
+
+      monsters = [
+        { x: 800, y: groundY - 180, width: 100, height: 80, letter: 'G', shootTimer: 0, bobOffset: 0 },
+        { x: 2300, y: groundY - 180, width: 100, height: 80, letter: 'W', shootTimer: 30, bobOffset: Math.PI / 2 },
+        { x: 4000, y: groundY - 180, width: 100, height: 80, letter: 'E', shootTimer: 60, bobOffset: Math.PI },
+        { x: 5600, y: groundY - 180, width: 100, height: 80, letter: 'N', shootTimer: 90, bobOffset: Math.PI * 1.5 }
+      ];
+
+      projectiles = [];
+      gameRunning = true;
+      
+      if (timerInterval) clearInterval(timerInterval);
+      startTimer();
+      
+      setupControls();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function setupControls() {
+      const gameScreen = document.getElementById('game-screen');
+      
+      gameScreen.onclick = handleJump;
+      gameScreen.ontouchstart = function(e) {
+        e.preventDefault();
+        handleJump();
+      };
+      
+      document.onkeydown = function(e) {
+        if (e.code === 'Space' || e.code === 'ArrowUp') {
+          e.preventDefault();
+          handleJump();
+        }
+      };
+    }
+
+    function handleJump() {
+      if (!gameRunning || mario.onFlagpole) return;
+      if (!mario.jumping && mario.y >= groundY - mario.height - 5) {
+        mario.velocityY = -18;
+        mario.jumping = true;
+      }
+    }
+
+    function startTimer() {
+      timerInterval = setInterval(() => {
+        if (gameTime <= 1 || !gameRunning) { 
+          clearInterval(timerInterval); 
+          return; 
+        }
+        gameTime--;
+        document.getElementById('timer').textContent = 'TIME: ' + gameTime;
+      }, 1000);
+    }
+
+    function gameLoop() {
+      if (!gameRunning) return;
+      
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      drawSky();
+      drawClouds();
+      drawGround();
+      drawPipes();
+      drawBlocks();
+      drawFlagPole();
+      drawCastle();
+      drawMonsters();
+      drawProjectiles();
+      drawMario();
+      
+      if (mario.onFlagpole) {
+        updateFlagpoleSequence();
+      } else {
+        updateMario();
+        updateMonsters();
+        checkCollisions();
+        updateGame();
+      }
+      
+      const flagScreenX = FLAG_X - scrollX;
+      if (!mario.onFlagpole && flagScreenX < mario.x + mario.width && flagScreenX > mario.x - 20) {
+        mario.onFlagpole = true;
+        mario.flagpoleY = groundY - 250;
+        mario.velocityY = 0;
+        flag.y = groundY - 240;
+      }
+      
+      if (mario.enteredCastle) { 
+        gameRunning = false; 
+        setTimeout(showEnding, 500); 
+        return; 
+      }
+      
+      requestAnimationFrame(gameLoop);
+    }
+
+    function checkCollisions() {
+      if (mario.invincible) return;
+      
+      const marioWorldX = mario.x + scrollX;
+      const marioLeft = marioWorldX;
+      const marioRight = marioWorldX + mario.width;
+      const marioTop = mario.y;
+      const marioBottom = mario.y + mario.height;
+      
+      for (const pipe of pipes) {
+        const pipeLeft = pipe.x;
+        const pipeRight = pipe.x + pipe.width;
+        const pipeTop = pipe.y;
+        const pipeBottom = pipe.y + pipe.height;
+        
+        if (marioRight > pipeLeft + 10 && 
+            marioLeft < pipeRight - 10 && 
+            marioBottom > pipeTop + 5 && 
+            marioTop < pipeBottom) {
+          
+          if (marioBottom - 10 < pipeTop) {
+            continue;
+          }
+          
+          gameOver();
+          return;
+        }
+      }
+    }
+
+    function gameOver() {
+      gameRunning = false;
+      if (timerInterval) clearInterval(timerInterval);
+      showScreen('gameover-screen');
+    }
+
+    function respawnNearFlag() {
+      showScreen('game-screen');
+      
+      scrollX = FLAG_X - 300;
+      mario.x = 100;
+      mario.y = groundY - mario.height;
+      mario.velocityY = 0;
+      mario.jumping = false;
+      mario.onFlagpole = false;
+      mario.enteredCastle = false;
+      mario.invincible = true;
+      
+      gameTime = 30;
+      document.getElementById('timer').textContent = 'TIME: ' + gameTime;
+      
+      projectiles = [];
+      
+      progress = Math.min((scrollX / TOTAL_DISTANCE) * 100, 100);
+      document.getElementById('progress-fill').style.width = progress + '%';
+      
+      gameRunning = true;
+      
+      if (timerInterval) clearInterval(timerInterval);
+      startTimer();
+      
+      setTimeout(() => {
+        mario.invincible = false;
+      }, 2000);
+      
+      requestAnimationFrame(gameLoop);
+    }
+
+    function updateFlagpoleSequence() {
+      if (mario.flagpoleY < groundY - mario.height - 10) {
+        mario.flagpoleY += 2;
+        mario.y = mario.flagpoleY;
+        if (flag.y < flag.targetY) flag.y += 2;
+      } else {
+        mario.x += 2;
+        mario.frameCount++;
+        const castleScreenX = CASTLE_X - scrollX;
+        if (mario.x > castleScreenX + 55) {
+          mario.enteredCastle = true;
+        }
+      }
+    }
+
+    function drawSky() {
+      const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      gradient.addColorStop(0, '#5c94fc');
+      gradient.addColorStop(0.7, '#5c94fc');
+      gradient.addColorStop(0.7, '#c84c0c');
+      gradient.addColorStop(1, '#c84c0c');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function drawClouds() {
+      ctx.fillStyle = '#fff';
+      clouds.forEach(cloud => {
+        const drawX = cloud.x - scrollX * 0.3;
+        if (drawX > -cloud.width && drawX < canvas.width + cloud.width) {
+          ctx.beginPath();
+          ctx.arc(drawX, cloud.y, cloud.width * 0.3, 0, Math.PI * 2);
+          ctx.arc(drawX + cloud.width * 0.3, cloud.y - 10, cloud.width * 0.25, 0, Math.PI * 2);
+          ctx.arc(drawX + cloud.width * 0.5, cloud.y, cloud.width * 0.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+    }
+
+    function drawGround() {
+      ctx.fillStyle = '#c84c0c';
+      ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+      ctx.fillStyle = '#e09000';
+      for (let i = 0; i < canvas.width / 40 + 2; i++) {
+        const x = i * 40 - (scrollX % 40);
+        ctx.fillRect(x, groundY, 38, 18);
+        ctx.fillRect(x + 20, groundY + 20, 38, 18);
+      }
+    }
+
+    function drawPipes() {
+      pipes.forEach(pipe => {
+        const drawX = pipe.x - scrollX;
+        if (drawX > -pipe.width && drawX < canvas.width) {
+          ctx.fillStyle = '#00a800';
+          ctx.fillRect(drawX, pipe.y, pipe.width, pipe.height);
+          ctx.fillStyle = '#00d800';
+          ctx.fillRect(drawX - 5, pipe.y, pipe.width + 10, 20);
+          ctx.fillStyle = '#50f050';
+          ctx.fillRect(drawX + 5, pipe.y + 5, 10, pipe.height - 5);
+        }
+      });
+    }
+
+    function drawBlocks() {
+      blocks.forEach(block => {
+        const drawX = block.x - scrollX;
+        if (drawX > -block.width && drawX < canvas.width) {
+          ctx.fillStyle = block.hit ? '#654321' : '#ffa500';
+          ctx.fillRect(drawX, block.y, block.width, block.height);
+          if (!block.hit) { 
+            ctx.fillStyle = '#fff'; 
+            ctx.font = 'bold 20px Arial'; 
+            ctx.fillText('?', drawX + 12, block.y + 30); 
+          }
+          ctx.strokeStyle = '#8b4513'; 
+          ctx.lineWidth = 3; 
+          ctx.strokeRect(drawX, block.y, block.width, block.height);
+        }
+      });
+    }
+
+    function drawMario() {
+      let drawX = mario.x;
+      let drawY = mario.y;
+      
+      if (mario.onFlagpole && mario.flagpoleY < groundY - mario.height - 10) { 
+        drawX = FLAG_X - scrollX + 10; 
+        drawY = mario.flagpoleY; 
+      }
+      
+      if (mario.invincible && Math.floor(Date.now() / 100) % 2 === 0) {
+        ctx.globalAlpha = 0.5;
+      }
+      
+      ctx.fillStyle = '#ff0000'; 
+      ctx.fillRect(drawX + 4, drawY, 24, 8);
+      ctx.fillStyle = '#ffccaa'; 
+      ctx.fillRect(drawX + 8, drawY + 4, 16, 14);
+      ctx.fillStyle = '#000'; 
+      ctx.fillRect(drawX + 18, drawY + 8, 4, 4);
+      ctx.fillStyle = '#8b4513'; 
+      ctx.fillRect(drawX + 14, drawY + 14, 10, 4);
+      ctx.fillStyle = '#ff0000'; 
+      ctx.fillRect(drawX + 8, drawY + 16, 16, 20);
+      ctx.fillStyle = '#0000ff';
+      
+      if (mario.jumping || mario.onFlagpole) { 
+        ctx.fillRect(drawX + 6, drawY + 36, 8, 12); 
+        ctx.fillRect(drawX + 18, drawY + 36, 8, 12); 
+      } else { 
+        const legOffset = Math.sin(mario.frameCount * 0.3) * 4; 
+        ctx.fillRect(drawX + 6, drawY + 36 + legOffset, 8, 12); 
+        ctx.fillRect(drawX + 18, drawY + 36 - legOffset, 8, 12); 
+      }
+      
+      ctx.globalAlpha = 1;
+    }
+
+    function drawMonsters() {
+      monsters.forEach(monster => {
+        const drawX = monster.x - scrollX;
+        const drawY = monster.y + Math.sin(Date.now() * 0.003 + monster.bobOffset) * 15;
+        
+        if (drawX > -monster.width && drawX < canvas.width + monster.width) {
+          const gradient = ctx.createRadialGradient(
+            drawX + monster.width / 2, drawY + monster.height / 2, 0, 
+            drawX + monster.width / 2, drawY + monster.height / 2, monster.width / 2
+          );
+          gradient.addColorStop(0, '#fff'); 
+          gradient.addColorStop(0.4, '#ffb6c1'); 
+          gradient.addColorStop(0.7, '#ff69b4'); 
+          gradient.addColorStop(1, '#ff1493');
+          
+          ctx.fillStyle = gradient;
+          ctx.beginPath(); 
+          ctx.ellipse(drawX + monster.width / 2, drawY + monster.height / 2, monster.width / 2, monster.height / 2, 0, 0, Math.PI * 2); 
+          ctx.fill();
+          
+          ctx.fillStyle = 'rgba(255,255,255,0.7)'; 
+          ctx.beginPath(); 
+          ctx.ellipse(drawX + monster.width / 3, drawY + monster.height / 3, 12, 8, -0.5, 0, Math.PI * 2); 
+          ctx.fill();
+          
+          ctx.fillStyle = '#ff1493'; 
+          ctx.font = 'bold 32px "Press Start 2P", monospace'; 
+          ctx.textAlign = 'center'; 
+          ctx.shadowColor = '#fff'; 
+          ctx.shadowBlur = 5;
+          ctx.fillText(monster.letter, drawX + monster.width / 2, drawY + monster.height / 2 + 10); 
+          ctx.shadowBlur = 0; 
+          ctx.textAlign = 'left';
+          
+          ctx.fillStyle = '#000'; 
+          ctx.beginPath(); 
+          ctx.arc(drawX + monster.width / 3, drawY + monster.height / 3 + 15, 4, 0, Math.PI * 2); 
+          ctx.arc(drawX + monster.width * 2 / 3, drawY + monster.height / 3 + 15, 4, 0, Math.PI * 2); 
+          ctx.fill();
+          
+          ctx.fillStyle = '#ff1493'; 
+          ctx.beginPath(); 
+          ctx.arc(drawX + monster.width / 2, drawY + monster.height - 15, 8, 0, Math.PI); 
+          ctx.fill();
+          
+          ctx.fillStyle = 'rgba(255,105,180,0.4)'; 
+          ctx.beginPath(); 
+          ctx.ellipse(drawX + monster.width / 5, drawY + monster.height / 2, 8, 5, 0, 0, Math.PI * 2); 
+          ctx.ellipse(drawX + monster.width * 4 / 5, drawY + monster.height / 2, 8, 5, 0, 0, Math.PI * 2); 
+          ctx.fill();
+        }
+      });
+    }
+
+    function drawProjectiles() {
+      projectiles.forEach(proj => {
+        const drawX = proj.x - scrollX;
+        ctx.fillStyle = '#ff69b4';
+        ctx.beginPath();
+        const size = 12, x = drawX, y = proj.y;
+        ctx.moveTo(x, y + size / 4);
+        ctx.bezierCurveTo(x, y, x - size / 2, y, x - size / 2, y + size / 4);
+        ctx.bezierCurveTo(x - size / 2, y + size / 2, x, y + size * 0.75, x, y + size);
+        ctx.bezierCurveTo(x, y + size * 0.75, x + size / 2, y + size / 2, x + size / 2, y + size / 4);
+        ctx.bezierCurveTo(x + size / 2, y, x, y, x, y + size / 4);
+        ctx.fill();
+        ctx.shadowColor = '#ff69b4'; 
+        ctx.shadowBlur = 10; 
+        ctx.fill(); 
+        ctx.shadowBlur = 0;
+      });
+    }
+
+    function drawCastle() {
+      const castleX = CASTLE_X - scrollX;
+      if (castleX < canvas.width + 200) {
+        ctx.fillStyle = '#d4a574'; 
+        ctx.fillRect(castleX, groundY - 150, 150, 150);
+        ctx.strokeStyle = '#8b6914'; 
+        ctx.lineWidth = 1;
+        for (let row = 0; row < 5; row++) {
+          for (let col = 0; col < 5; col++) {
+            ctx.strokeRect(castleX + col * 30, groundY - 150 + row * 30, 30, 30);
+          }
+        }
+        ctx.fillStyle = '#d4a574'; 
+        ctx.fillRect(castleX + 45, groundY - 220, 60, 70);
+        ctx.fillStyle = '#ff69b4'; 
+        ctx.beginPath(); 
+        ctx.moveTo(castleX + 35, groundY - 220); 
+        ctx.lineTo(castleX + 75, groundY - 280); 
+        ctx.lineTo(castleX + 115, groundY - 220); 
+        ctx.fill();
+        ctx.fillStyle = '#000'; 
+        ctx.fillRect(castleX + 55, groundY - 70, 40, 70);
+        ctx.fillStyle = '#ff69b4'; 
+        ctx.fillRect(castleX + 70, groundY - 300, 30, 20);
+        ctx.fillStyle = '#8b4513'; 
+        ctx.fillRect(castleX + 68, groundY - 300, 4, 70);
+        ctx.fillStyle = '#fff'; 
+        ctx.font = '12px Arial'; 
+        ctx.fillText('\u2764', castleX + 76, groundY - 285);
+      }
+    }
+
+    function drawFlagPole() {
+      const flagX = FLAG_X - scrollX;
+      if (flagX > -50 && flagX < canvas.width) {
+        ctx.fillStyle = '#00a800'; 
+        ctx.fillRect(flagX, groundY - 250, 8, 250);
+        ctx.fillStyle = '#ffd700'; 
+        ctx.beginPath(); 
+        ctx.arc(flagX + 4, groundY - 250, 10, 0, Math.PI * 2); 
+        ctx.fill();
+        ctx.fillStyle = '#ff69b4'; 
+        ctx.beginPath(); 
+        ctx.moveTo(flagX + 8, flag.y); 
+        ctx.lineTo(flagX + 60, flag.y + 20); 
+        ctx.lineTo(flagX + 8, flag.y + 40); 
+        ctx.fill();
+        ctx.fillStyle = '#fff'; 
+        ctx.font = '16px Arial'; 
+        ctx.fillText('\u2764', flagX + 25, flag.y + 25);
+      }
+    }
+
+    function updateMario() {
+      mario.velocityY += 0.8;
+      mario.y += mario.velocityY;
+      
+      if (mario.y >= groundY - mario.height) { 
+        mario.y = groundY - mario.height; 
+        mario.velocityY = 0; 
+        mario.jumping = false; 
+      }
+      
+      mario.frameCount++;
+    }
+
+    function updateMonsters() {
+      monsters.forEach(monster => {
+        monster.shootTimer++;
+        if (monster.shootTimer > 100) {
+          monster.shootTimer = 0;
+          const missOffset = (Math.random() > 0.5 ? -1 : 1) * (100 + Math.random() * 80);
+          projectiles.push({ 
+            x: monster.x, 
+            y: monster.y + monster.height / 2, 
+            velocityX: -5, 
+            velocityY: (mario.y + missOffset - (monster.y + monster.height / 2)) * 0.015 
+          });
+        }
+      });
+      
+      projectiles.forEach(proj => { 
+        proj.x += proj.velocityX; 
+        proj.y += proj.velocityY; 
+      });
+      
+      projectiles = projectiles.filter(proj => 
+        proj.x > scrollX - 100 && proj.y > -50 && proj.y < groundY + 50
+      );
+    }
+
+    function updateGame() {
+      scrollX += scrollSpeed;
+      progress = Math.min((scrollX / TOTAL_DISTANCE) * 100, 100);
+      document.getElementById('progress-fill').style.width = progress + '%';
+    }
+
+    function showEnding() {
+      showScreen('ending-screen');
+      const content = document.getElementById('letter-content');
+      content.innerHTML = '';
+      letterLines.forEach((line, index) => {
+        setTimeout(() => {
+          const p = document.createElement('p');
+          p.className = 'letter-line';
+          p.textContent = line || '\u00A0';
+          content.appendChild(p);
+        }, index * 700);
+      });
+      setTimeout(showFinalScreen, letterLines.length * 700 + 2500);
+    }
+
+    function showFinalScreen() {
+      showScreen('final-screen');
+      const starsBg = document.getElementById('stars-bg');
+      starsBg.innerHTML = '';
+      for (let i = 0; i < 50; i++) {
+        const star = document.createElement('div');
+        star.className = 'star';
+        star.textContent = '*';
+        star.style.left = Math.random() * 100 + '%';
+        star.style.top = Math.random() * 100 + '%';
+        star.style.fontSize = (10 + Math.random() * 15) + 'px';
+        star.style.animationDelay = Math.random() * 2 + 's';
+        starsBg.appendChild(star);
+      }
+    }
+
+    function celebrate() {
+      document.getElementById('final-screen').classList.add('celebrating');
+      const celebration = document.getElementById('celebration');
+      celebration.innerHTML = '';
+      const hearts = ['\u2764\ufe0f', '\ud83d\udc95', '\ud83d\udc97', '\ud83d\udc96', '\ud83d\udc98'];
+      for (let i = 0; i < 100; i++) {
+        const heart = document.createElement('div');
+        heart.className = 'falling-heart';
+        heart.textContent = hearts[Math.floor(Math.random() * hearts.length)];
+        heart.style.left = Math.random() * 100 + '%';
+        heart.style.animationDuration = (2 + Math.random() * 3) + 's';
+        heart.style.animationDelay = (i * 50) + 'ms';
+        celebration.appendChild(heart);
+      }
+      const colors = ['#ff69b4', '#ff1493', '#ffd700', '#ff6b6b', '#fff'];
+      for (let i = 0; i < 20; i++) {
+        const firework = document.createElement('div');
+        firework.className = 'firework';
+        firework.style.left = Math.random() * 100 + '%';
+        firework.style.top = Math.random() * 60 + '%';
+        firework.style.background = colors[Math.floor(Math.random() * colors.length)];
+        firework.style.animationDelay = (i * 300) + 'ms';
+        celebration.appendChild(firework);
+      }
+      setTimeout(showLetterScreen, 4000);
+    }
+
+    function showLetterScreen() {
+      showScreen('letter-screen');
+      const floatingHearts = document.getElementById('floating-hearts');
+      floatingHearts.innerHTML = '';
+      for (let i = 0; i < 30; i++) {
+        const heart = document.createElement('div');
+        heart.className = 'floating-heart';
+        heart.textContent = '\u2764';
+        heart.style.left = Math.random() * 100 + '%';
+        heart.style.top = Math.random() * 100 + '%';
+        heart.style.fontSize = (20 + Math.random() * 30) + 'px';
+        heart.style.animationDuration = (3 + Math.random() * 2) + 's';
+        heart.style.animationDelay = Math.random() * 3 + 's';
+        floatingHearts.appendChild(heart);
+      }
+      const bottomStars = document.getElementById('bottom-stars');
+      bottomStars.innerHTML = '';
+      for (let i = 0; i < 5; i++) {
+        const star = document.createElement('span');
+        star.className = 'bottom-star';
+        star.textContent = '\u2605';
+        star.style.animationDelay = (i * 0.2) + 's';
+        bottomStars.appendChild(star);
+      }
+      const content = document.getElementById('final-letter-content');
+      const signature = document.getElementById('final-signature');
+      content.textContent = finalLetterText;
+      content.style.transform = 'translateY(200px)';
+      content.style.opacity = '0';
+      signature.style.opacity = '0';
+      let scrollY = 0;
+      const scrollInterval = setInterval(() => {
+        scrollY += 1;
+        content.style.transform = 'translateY(' + Math.max(0, 200 - scrollY) + 'px)';
+        content.style.opacity = Math.min(1, scrollY / 100);
+        if (scrollY > 400) signature.style.opacity = Math.min(1, (scrollY - 400) / 100);
+        if (scrollY > 600) clearInterval(scrollInterval);
+      }, 50);
+    }
+
+    window.addEventListener('resize', () => {
+      if (canvas && gameRunning) {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        groundY = window.innerHeight - 80;
+      }
+    });
+  </script>
+</body>
+</html>
